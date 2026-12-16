@@ -4,7 +4,7 @@
 
 # PLACERA — Placement Readiness & Career Learning OS
 
-**A full-stack placement preparation platform inspired by Coursera, NxtWave CCBP, Jobscan, Resume Worded, Pramp, Devpost, and Unstop — engineered for 30 tech career tracks.**
+**A full-stack placement preparation platform  — engineered for 30 tech career tracks.**
 
 ![Next.js](https://img.shields.io/badge/Next.js-14_App_Router-0f172a?style=for-the-badge&logo=nextdotjs)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.5-0284c7?style=for-the-badge&logo=typescript&logoColor=white)
