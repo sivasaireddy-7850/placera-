@@ -1,0 +1,10 @@
+import { db } from "@/lib/db";
+import { createModuleAction } from "@/app/actions/admin";
+
+export default async function ModulesAdminPage() {
+  const [stages, modules] = await Promise.all([
+    db.stage.findMany({ include: { role: true }, orderBy: [{ roleId: "asc" }, { order: "asc" }] }),
+    db.module.findMany({ include: { stage: { include: { role: true } }, _count: { select: { concepts: true } } }, orderBy: [{ stageId: "asc" }, { order: "asc" }] }),
+  ]);
+  return <div className="max-w-5xl space-y-8"><div><h1 className="text-2xl font-bold">Modules</h1><p className="text-slate-500">Create courses inside roadmap sections.</p></div><form action={createModuleAction} className="grid gap-3 rounded-xl border bg-white p-5 md:grid-cols-2"><select name="stageId" required className="border rounded p-2"><option value="">Select section</option>{stages.map(s => <option key={s.id} value={s.id}>{s.role.name} — {s.name}</option>)}</select><input name="name" className="border rounded p-2" placeholder="Module name" required /><input name="slug" className="border rounded p-2" placeholder="module-slug" required /><input name="description" className="border rounded p-2" placeholder="Brief description" /><label className="flex gap-2 items-center text-sm"><input name="isPublished" type="checkbox" /> Publish now</label><button className="rounded bg-primary-600 text-white px-4 py-2">Create module</button></form><div className="overflow-hidden rounded-xl border bg-white"><table className="w-full text-sm"><thead className="bg-slate-50"><tr><th className="p-3 text-left">Module</th><th className="p-3 text-left">Section</th><th className="p-3">Topics</th><th className="p-3">Status</th></tr></thead><tbody>{modules.map(m => <tr key={m.id} className="border-t"><td className="p-3 font-medium">{m.name}<div className="text-xs text-slate-500">{m.slug}</div></td><td className="p-3">{m.stage.role.name} — {m.stage.name}</td><td className="p-3 text-center">{m._count.concepts}</td><td className="p-3 text-center">{m.isPublished ? "Published" : "Draft"}</td></tr>)}</tbody></table></div></div>;
+}

@@ -1,0 +1,833 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id                Int                     @id @default(autoincrement())
+  name              String
+  email             String                  @unique
+  passwordHash      String?
+  role              String                  @default("STUDENT") // "STUDENT" or "ADMIN"
+  currentStreak     Int                     @default(0)
+  bestStreak        Int                     @default(0)
+  lastActivityDate  DateTime?
+  aptitudePaceMode  String                  @default("MASTERY") // "MASTERY" or "DAILY"
+  trialEndsAt       DateTime?
+  xpPoints          Int                     @default(0)
+  currentRoleId     Int?
+  currentRole       Role?                   @relation("UserCurrentRole", fields: [currentRoleId], references: [id], onDelete: SetNull)
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  progresses        UserProgress[]
+  mcqAttempts       MCQAttempt[]
+  assignmentSubmissions AssignmentSubmission[]
+  practiceSubmissions PracticeSubmission[]
+  projectSubmissions ProjectSubmission[]
+  dailyActivities   DailyActivity[]
+  certificates      Certificate[]
+  assessmentAttempts AssessmentAttempt[]
+  oauthAccounts     OAuthAccount[]
+  passwordResetOtps PasswordResetOtp[]
+  faceCredential    FaceCredential?
+  webAuthnCredentials WebAuthnCredential[]
+  atsScans          AtsScan[]
+  aptitudeProgresses AptitudeProgress[]
+  mockInterviews    MockInterviewSession[]
+  eventRegistrations EventRegistration[]
+  roleEnrollments   RoleEnrollment[]
+  paymentRequests   PaymentRequest[]
+  profile           StudentProfile?
+  notes             StudyNote[]
+  doubts            DoubtTicket[]
+  jobApplications   JobApplication[]
+}
+
+model Role {
+  id            Int            @id @default(autoincrement())
+  name          String
+  slug          String         @unique
+  category      String
+  description   String
+  difficulty    String         // "EASY", "MEDIUM", "HARD"
+  estimatedTime String
+  skills        String         // Comma-separated list of skills
+  priceInr      Int?           // Optional custom INR price override; otherwise 500/1000/1500
+  isPublished   Boolean        @default(false)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  stages        Stage[]
+  projects      Project[]
+  assessment    Assessment?
+  certificates  Certificate[]
+  userProgresses UserProgress[]
+  currentRoleUsers User[]       @relation("UserCurrentRole")
+  roleEnrollments RoleEnrollment[]
+  paymentRequests PaymentRequest[]
+}
+
+model Stage {
+  id          Int       @id @default(autoincrement())
+  roleId      Int
+  name        String
+  order       Int
+  isPublished Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  role        Role      @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  modules     Module[]
+  concepts    Concept[]
+}
+
+// A Stage is the roadmap section. Modules allow each section to group one or
+// more related courses without breaking existing Stage -> Concept content.
+model Module {
+  id          Int       @id @default(autoincrement())
+  stageId     Int
+  name        String
+  slug        String
+  description String     @default("")
+  order       Int
+  isPublished Boolean    @default(false)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  stage       Stage     @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  concepts    Concept[]
+  assignments Assignment[]
+  projects    Project[]
+
+  @@unique([stageId, slug])
+}
+
+model Concept {
+  id            Int            @id @default(autoincrement())
+  stageId       Int
+  moduleId      Int?
+  name          String
+  slug          String
+  order         Int
+  isPublished   Boolean        @default(false)
+  reqLesson     Boolean        @default(true)
+  reqMCQ        Boolean        @default(true)
+  reqPractice   Boolean        @default(true)
+  reqAssignment Boolean        @default(true)
+  reqPracticePass Boolean      @default(true)
+  shortDescription String      @default("")
+  tags          String         @default("")
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  stage         Stage          @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  module        Module?        @relation(fields: [moduleId], references: [id], onDelete: SetNull)
+  lesson        Lesson?
+  mcqs          MCQ[]
+  practice      Practice[]
+  assignments   Assignment[]
+  userProgresses UserProgress[]
+  certificates  Certificate[]
+}
+
+model Lesson {
+  id             Int      @id @default(autoincrement())
+  conceptId      Int      @unique
+  title          String
+  introduction   String
+  explanation    String
+  keyConcepts    String
+  examples       String
+  codeExamples   String
+  notes          String
+  commonMistakes String
+  summary        String
+  resources      String   // JSON or text list of links
+  simpleExplanation String @default("")
+  realWorldAnalogy String @default("")
+  whyItIsUsed     String @default("")
+  syntax           String @default("")
+  output           String @default("")
+  stepByStep       String @default("")
+  memoryTrick      String @default("")
+  interviewPoints  String @default("")
+  examPoints       String @default("")
+  quickCheckQuestion String @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  concept        Concept  @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+}
+
+model MCQ {
+  id            Int          @id @default(autoincrement())
+  conceptId     Int
+  question      String
+  optionA       String
+  optionB       String
+  optionC       String
+  optionD       String
+  correctAnswer String       // "A", "B", "C", or "D"
+  explanation   String
+  difficulty    String       // "EASY", "MEDIUM", "HARD"
+  tags          String       @default("")
+  optionExplanations String  @default("") // JSON keyed by A-D
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  concept       Concept      @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+}
+
+model MCQAttempt {
+  id             Int      @id @default(autoincrement())
+  userId         Int
+  conceptId      Int
+  score          Int
+  totalQuestions Int
+  percentage     Float
+  passed         Boolean
+  createdAt      DateTime @default(now())
+
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Assignment {
+  id             Int                    @id @default(autoincrement())
+  conceptId      Int
+  moduleId       Int?
+  title          String
+  description    String
+  instructions   String
+  requirements   String
+  expectedResult String
+  difficulty     String                 // "EASY", "MEDIUM", "HARD"
+  submissionType String                 // "TEXT" or "LINK"
+  dueDate        DateTime?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  concept        Concept                @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  module         Module?                @relation(fields: [moduleId], references: [id], onDelete: SetNull)
+  submissions    AssignmentSubmission[]
+}
+
+model AssignmentSubmission {
+  id             Int      @id @default(autoincrement())
+  assignmentId   Int
+  userId         Int
+  submissionText String
+  status         String   @default("PENDING") // "PENDING", "APPROVED", "REJECTED"
+  feedback       String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  assignment     Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, assignmentId])
+}
+
+model Practice {
+  id               Int                  @id @default(autoincrement())
+  conceptId        Int
+  title            String
+  description      String
+  difficulty       String               // "EASY", "MEDIUM", "HARD"
+  topic            String
+  input            String
+  output           String
+  examples         String
+  expectedBehavior String
+  constraints      String               @default("")
+  sourceType       String               @default("NATIVE") // NATIVE, PLACERA_STYLE, EXTERNAL_RESOURCE
+  externalUrl      String?              // external learning resource only
+  isLeetCode       Boolean              @default(false)
+  timeLimitMs      Int                  @default(2000)
+  memoryLimitMb    Int                  @default(128)
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  concept          Concept              @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  submissions      PracticeSubmission[]
+  supportedLanguages PracticeLanguage[]
+  testCases        TestCase[]
+}
+
+model ProgrammingLanguage {
+  id          Int       @id @default(autoincrement())
+  name        String
+  slug        String    @unique
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  versions    LanguageVersion[]
+}
+
+model LanguageVersion {
+  id          Int       @id @default(autoincrement())
+  languageId  Int
+  name        String
+  runnerKey   String    @unique
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  language    ProgrammingLanguage @relation(fields: [languageId], references: [id], onDelete: Cascade)
+  practices   PracticeLanguage[]
+  submissions PracticeSubmission[]
+
+  @@unique([languageId, name])
+}
+
+model PracticeLanguage {
+  id                Int       @id @default(autoincrement())
+  practiceId        Int
+  languageVersionId Int
+  starterCode       String    @default("")
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  practice          Practice         @relation(fields: [practiceId], references: [id], onDelete: Cascade)
+  languageVersion   LanguageVersion  @relation(fields: [languageVersionId], references: [id], onDelete: Cascade)
+
+  @@unique([practiceId, languageVersionId])
+}
+
+model TestCase {
+  id              Int      @id @default(autoincrement())
+  practiceId      Int
+  input           String
+  expectedOutput  String
+  isHidden        Boolean  @default(false)
+  order           Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  practice        Practice @relation(fields: [practiceId], references: [id], onDelete: Cascade)
+}
+
+model PracticeSubmission {
+  id          Int      @id @default(autoincrement())
+  practiceId  Int
+  userId      Int
+  code        String
+  languageVersionId Int?
+  status      String   @default("PENDING") // "PENDING", "APPROVED", "REJECTED"
+  passed      Boolean  @default(false)
+  feedback    String?
+  stdout      String?
+  stderr      String?
+  executionTimeMs Int?
+  memoryUsedKb Int?
+  visibleTestsPassed Int @default(0)
+  hiddenTestsPassed Int @default(0)
+  totalTests Int @default(0)
+  runnerJobId String? @unique
+  completedAt DateTime?
+  createdAt   DateTime @default(now())
+
+  practice    Practice @relation(fields: [practiceId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  languageVersion LanguageVersion? @relation(fields: [languageVersionId], references: [id], onDelete: SetNull)
+}
+
+model Project {
+  id                    Int                 @id @default(autoincrement())
+  roleId                Int
+  moduleId              Int?
+  title                 String
+  problemStatement      String
+  objectives            String
+  requirements          String
+  technologies          String              // Comma-separated list
+  tasks                 String
+  expectedOutput        String
+  submissionRequirements String
+  starterResources      String              @default("")
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  role                  Role                @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  module                Module?             @relation(fields: [moduleId], references: [id], onDelete: SetNull)
+  submissions           ProjectSubmission[]
+}
+
+model ProjectSubmission {
+  id            Int      @id @default(autoincrement())
+  projectId     Int
+  userId        Int
+  repositoryUrl String
+  liveUrl       String?
+  status        String   @default("PENDING") // "PENDING", "APPROVED", "REJECTED"
+  feedback      String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, projectId])
+}
+
+model Assessment {
+  id                Int                  @id @default(autoincrement())
+  roleId            Int                  @unique
+  title             String
+  description       String
+  passingPercentage Int                  @default(70)
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  role              Role                 @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  questions         AssessmentQuestion[]
+  attempts          AssessmentAttempt[]
+}
+
+model AssessmentQuestion {
+  id            Int        @id @default(autoincrement())
+  assessmentId  Int
+  question      String
+  optionA       String
+  optionB       String
+  optionC       String
+  optionD       String
+  correctAnswer String     // "A", "B", "C", or "D"
+  explanation   String
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  assessment    Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+}
+
+model AssessmentAttempt {
+  id             Int        @id @default(autoincrement())
+  assessmentId   Int
+  userId         Int
+  score          Int
+  totalQuestions Int
+  percentage     Float
+  passed         Boolean
+  mcqScore       Int        @default(0)
+  codingScore    Int        @default(0)
+  tabSwitches    Int        @default(0)
+  webcamVerified Boolean    @default(false)
+  durationSec    Int        @default(0)
+  createdAt      DateTime   @default(now())
+
+  assessment     Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Certificate {
+  id          String   @id // e.g. PLACERA-AI-2026-000001
+  userId      Int
+  roleId      Int
+  conceptId   Int?
+  certType    String   @default("ROLE") // "TOPIC" or "ROLE"
+  topicTitle  String   @default("")
+  examScore   Int?
+  proctored   Boolean  @default(false)
+  studentName String
+  issueDate   DateTime @default(now())
+  isRevoked   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role        Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  concept     Concept? @relation(fields: [conceptId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, roleId, certType, topicTitle])
+}
+
+model DailyActivity {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  type         String   // "LESSON", "MCQ", "PRACTICE", "ASSIGNMENT", "PROJECT"
+  conceptId    Int?
+  activityDate DateTime // Store only date part or start of day
+  createdAt    DateTime @default(now())
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserProgress {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  conceptId   Int
+  roleId      Int
+  isUnlocked  Boolean   @default(false)
+  isCompleted Boolean   @default(false)
+  unlockedAt  DateTime?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  concept     Concept   @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  role        Role      @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, conceptId])
+}
+
+model OAuthAccount {
+  id                Int      @id @default(autoincrement())
+  userId            Int
+  provider          String
+  providerAccountId String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model PasswordResetOtp {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  codeHash    String
+  expiresAt   DateTime
+  usedAt      DateTime?
+  attempts    Int      @default(0)
+  requestedIp String?
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model FaceCredential {
+  id             Int      @id @default(autoincrement())
+  userId         Int      @unique
+  descriptorJson String   // 128-dim normalized mathematical descriptor JSON
+  label          String   @default("Primary Face")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model WebAuthnCredential {
+  id           String   @id
+  userId       Int
+  publicKey    String
+  counter      Int      @default(0)
+  transports   String   @default("")
+  deviceName   String   @default("Biometric Passkey")
+  createdAt    DateTime @default(now())
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AuthChallenge {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  email     String?
+  challenge String   @unique
+  purpose   String   // "WEBAUTHN_REG", "WEBAUTHN_AUTH"
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model AtsScan {
+  id              Int      @id @default(autoincrement())
+  userId          Int
+  roleSlug        String?
+  roleName        String   @default("")
+  fileName        String
+  overallScore    Int
+  keywordScore    Int
+  sectionScore    Int
+  impactScore     Int
+  matchedKeywords String   // JSON string array
+  missingKeywords String   // JSON string array
+  suggestions     String   // JSON string array
+  createdAt       DateTime @default(now())
+
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AptitudeTopic {
+  id                Int                @id @default(autoincrement())
+  order             Int                @unique
+  slug              String             @unique
+  title             String
+  category          String             // Quantitative Aptitude, Logical Reasoning, Data Interpretation, Verbal Ability
+  mncTags           String
+  summary           String
+  formulas          String
+  explanation       String
+  solvedExamples    String             // JSON array of { company, yearEra, problem, steps, answer }
+  deepGuideJson     String             @default("")
+  passingPercentage Int                @default(70)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  questions         AptitudeQuestion[]
+  progresses        AptitudeProgress[]
+}
+
+model AptitudeQuestion {
+  id            Int           @id @default(autoincrement())
+  topicId       Int
+  companyTag    String
+  question      String
+  optionA       String
+  optionB       String
+  optionC       String
+  optionD       String
+  correctAnswer String
+  explanation   String
+  difficulty    String        @default("MEDIUM")
+
+  topic         AptitudeTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+}
+
+model AptitudeProgress {
+  id          Int           @id @default(autoincrement())
+  userId      Int
+  topicId     Int
+  bestScore   Int           @default(0)
+  passed      Boolean       @default(false)
+  unlockedAt  DateTime      @default(now())
+  completedAt DateTime?
+
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic       AptitudeTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, topicId])
+}
+
+model MockInterviewSession {
+  id            Int      @id @default(autoincrement())
+  userId        Int
+  roleSlug      String
+  roleName      String
+  roundType     String   // TECHNICAL, HR_BEHAVIORAL, FULL_MOCK
+  questionsJson String   // JSON array of prompt/notes/modelAnswer/selfScore
+  overallScore  Int
+  durationSec   Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model CampusEvent {
+  id             Int                 @id @default(autoincrement())
+  title          String
+  slug           String              @unique
+  type           String              // "EVENT", "HACKATHON", "PROJECT", "PROGRAM", "PODCAST", "MESSAGE"
+  summary        String
+  details        String
+  prizePool      String              @default("")
+  eventDate      String              @default("")
+  deadline       String              @default("")
+  locationOrMode String              @default("Online / PLACERA Portal")
+  actionUrl      String              @default("")
+  tags           String              @default("")
+  isPinned       Boolean             @default(false)
+  isPublished    Boolean             @default(true)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  registrations  EventRegistration[]
+}
+
+model EventRegistration {
+  id                Int         @id @default(autoincrement())
+  eventId           Int
+  userId            Int
+  teamOrProjectName String      @default("")
+  submissionUrl     String      @default("")
+  notes             String      @default("")
+  status            String      @default("REGISTERED") // "REGISTERED", "SUBMITTED", "SHORTLISTED", "WINNER"
+  prizeAwarded      String      @default("")
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  event             CampusEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user              User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+}
+
+model PaymentSettings {
+  id           Int      @id @default(1)
+  trialDays    Int      @default(10)
+  upiId        String   @default("placera@upi")
+  payeeName    String   @default("PLACERA Education")
+  qrImageData  String   @default("") // Base64 data URL of uploaded Admin scanned QR
+  adminEmail   String   @default("admin@placera.com")
+  instructions String   @default("Scan the QR code or transfer via UPI ID, then submit your 12-digit UTR / Transaction Reference ID for instant Admin approval.")
+  updatedAt    DateTime @updatedAt
+}
+
+model RoleEnrollment {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  roleId     Int
+  source     String   @default("PAYMENT") // "PAYMENT" or "ADMIN_GRANT"
+  amountPaid Int      @default(0)
+  unlockedAt DateTime @default(now())
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+}
+
+model PaymentRequest {
+  id           Int       @id @default(autoincrement())
+  userId       Int
+  roleId       Int
+  amountInr    Int
+  utrNumber    String
+  payerUpi     String    @default("")
+  studentEmail String
+  note         String    @default("")
+  status       String    @default("PENDING") // "PENDING", "APPROVED", "REJECTED"
+  adminNote    String    @default("")
+  reviewedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role         Role      @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@index([userId, roleId])
+}
+
+model IntegrationSettings {
+  id                 Int      @id @default(1)
+  googleClientId     String   @default("")
+  googleClientSecret String   @default("")
+  resendApiKey       String   @default("")
+  smtpHost           String   @default("")
+  smtpPort           Int      @default(587)
+  smtpUser           String   @default("")
+  smtpPass           String   @default("")
+  emailFrom          String   @default("")
+  updatedAt          DateTime @updatedAt
+}
+
+model StudentProfile {
+  id                 Int      @id @default(autoincrement())
+  userId             Int      @unique
+  avatarData         String   @default("") // Base64 image data URL
+  firstName          String   @default("")
+  lastName           String   @default("")
+  certificateName    String   @default("")
+  gender             String   @default("")
+  phone              String   @default("")
+  whatsappNumber     String   @default("")
+  preferredLanguage  String   @default("English")
+  dateOfBirth        String   @default("")
+  linkedinUrl        String   @default("")
+  githubUrl          String   @default("")
+  leetcodeUrl        String   @default("")
+  codechefUrl        String   @default("")
+  hackerrankUrl      String   @default("")
+  portfolioUrl       String   @default("")
+  collegeName        String   @default("")
+  degreeBranch       String   @default("")
+  graduationYear     String   @default("")
+  cgpa               String   @default("")
+  workExperience     String   @default("")
+  achievements       String   @default("")
+  guardianName       String   @default("")
+  guardianRelation   String   @default("")
+  guardianOccupation String   @default("")
+  guardianPhone      String   @default("")
+  guardianEmail      String   @default("")
+  addressLine1       String   @default("")
+  addressLine2       String   @default("")
+  cityStatePin       String   @default("")
+  tenthSchool        String   @default("")
+  tenthBoard         String   @default("")
+  tenthYear          String   @default("")
+  tenthPercentage    String   @default("")
+  interCollege       String   @default("")
+  interBoard         String   @default("")
+  interYear          String   @default("")
+  interPercentage    String   @default("")
+  projectsJson       String   @default("[]")
+  codingProfilesJson String   @default("[]")
+  resumeFileName     String   @default("")
+  resumeData         String   @default("")
+  updatedAt          DateTime @updatedAt
+
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model StudyNote {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  title      String
+  category   String   @default("NOTE") // "NOTE", "SNIPPET", "BOOKMARK"
+  topicTag   String   @default("")
+  language   String   @default("text")
+  content    String
+  isPinned   Boolean  @default(false)
+  isStarred  Boolean  @default(false)
+  colorLabel String   @default("sky")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model DoubtTicket {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  subject     String
+  topicTag    String    @default("")
+  question    String
+  mentorReply String    @default("")
+  status      String    @default("OPEN") // "OPEN", "ANSWERED"
+  answeredAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model JobPosting {
+  id              Int              @id @default(autoincrement())
+  company         String
+  roleTitle       String
+  slug            String           @unique
+  roleSlugMatch   String           @default("")
+  packageCtc      String           @default("")
+  location        String           @default("Remote / India")
+  jobType         String           @default("FULL_TIME") // "FULL_TIME" or "INTERNSHIP"
+  minReadinessPct Int              @default(60)
+  skills          String
+  applyUrl        String           @default("")
+  description     String
+  isPublished     Boolean          @default(true)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  applications    JobApplication[]
+}
+
+model JobApplication {
+  id        Int        @id @default(autoincrement())
+  jobId     Int
+  userId    Int
+  status    String     @default("APPLIED") // "SAVED", "APPLIED"
+  createdAt DateTime   @default(now())
+
+  job       JobPosting @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, userId])
+}
