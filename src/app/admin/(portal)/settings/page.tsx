@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { getIntegrationConfig } from "@/lib/integrations";
 import { updateIntegrationSettingsAction } from "@/app/actions/admin-integrations";
+import AdminCredentialsForm from "@/components/AdminCredentialsForm";
 import { redirect } from "next/navigation";
 import {
   Settings,
@@ -94,9 +95,11 @@ export default async function AdminSettingsPage() {
           Platform Settings
         </h1>
         <p className="text-slate-500 text-sm mt-1">
-          System overview, service configuration, and platform statistics.
+          System overview, private admin credentials, service configuration, and platform statistics.
         </p>
       </div>
+
+      <AdminCredentialsForm currentName={user.name} currentEmail={user.email} />
 
       {/* External Services */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
@@ -285,7 +288,7 @@ export default async function AdminSettingsPage() {
           </div>
           <div className="flex justify-between items-center">
             <span className="text-sm text-slate-600">Database</span>
-            <span className="text-sm font-mono text-slate-700">SQLite (Prisma ORM)</span>
+            <span className="text-sm font-mono text-slate-700">PostgreSQL / Neon (Prisma ORM)</span>
           </div>
           <div className="flex justify-between items-center">
             <span className="text-sm text-slate-600">Authentication</span>
